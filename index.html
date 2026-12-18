@@ -209,6 +209,42 @@ button:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
 .py,.item .p{font-family:var(--py);font-weight:700}
 .stamp{font-weight:400}
 .card,.stat,.primary,.secondary,.opt,.tile{border-radius:20px}
+
+/* 폴드 펼침 · 태블릿 · 가로 화면: 폭이 넓으면 자동으로 2단 배치 (접은 화면은 그대로) */
+.col{display:flex;flex-direction:column;gap:14px}
+@media (min-width: 600px){
+  #app{max-width:1080px;padding-left:max(28px,env(safe-area-inset-left,0px));padding-right:max(28px,env(safe-area-inset-right,0px));padding-block:16px 18px}
+  .top h1{font-size:19px}
+  .scroll.home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-content:start;align-items:start}
+  .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr repeat(6,auto) 1fr;column-gap:32px;row-gap:0;padding:26px 30px;align-content:stretch}
+  .card>*{grid-column:2;margin-bottom:14px;min-width:0}
+  .card>.kind{grid-column:1/-1}
+  .card>.center,.card>.head{grid-column:1;grid-row:2/-1;align-self:center;margin-bottom:0}
+  .card>.ex{border-top:0;padding-top:0}
+  .card>:nth-child(3){grid-row:3} .card>:nth-child(4){grid-row:4} .card>:nth-child(5){grid-row:5}
+  .card>:nth-child(6){grid-row:6} .card>:nth-child(7){grid-row:7} .card>:nth-child(8){grid-row:8}
+  .scroll.home>.col:last-child{padding-top:10px}
+  .word{font-size:84px}
+  .word.long{font-size:54px}
+  .py{font-size:23px}
+  .mean{font-size:22px}
+  .ex .zh{font-size:24px}
+  .cloze{font-size:28px}
+  .opt{min-height:60px;font-size:17px}
+  .opts.two .opt{font-size:28px}
+  .drillq{font-size:64px}
+  .actions{width:100%;max-width:720px;margin-inline:auto}
+  .tabbar{width:100%;max-width:720px;margin-inline:auto}
+  .match{gap:12px}
+  .tile{min-height:76px;font-size:16px}
+  .tile.hzt{font-size:28px}
+  .list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1px}
+  .list .item{border-bottom:0;box-shadow:1px 1px 0 var(--line)}
+  .list .item:has(.detail){grid-column:1/-1}
+  .list .empty,#moreList{grid-column:1/-1}
+  #hs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-content:start;align-items:start}
+  #hs>:not(.hgroup){grid-column:1/-1}
+}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
 
@@ -236,7 +272,7 @@ const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=Mat
 
 /* ---------- haptics (진동) ---------- */
 // 안드로이드: navigator.vibrate / 아이폰(iOS 18+ Safari): 숨긴 스위치 토글로 햅틱
-const APP_VER = "v3";
+const APP_VER = "v4";
 const canVib = typeof navigator.vibrate === "function";
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function iosTap(){
@@ -456,7 +492,8 @@ function renderHome(){
   const can = due + nl > 0;
   $app.innerHTML = `
   <div class="top"><h1>HSK 단어 카드</h1><button class="iconbtn" id="toList" aria-label="단어장">${ICON.list}</button></div>
-  <div class="scroll">
+  <div class="scroll home">
+    <div class="col">
     <div class="hero">
       <div class="small muted">오늘 할 카드</div>
       <div class="big">${due + nl}<span>복습 ${due} · 새 단어 ${nl}</span></div>
@@ -471,6 +508,8 @@ function renderHome(){
       <button class="secondary" id="match">약한 단어 짝맞추기</button>
       <button class="secondary" id="conj">접속사 정리</button>
     </div>
+    </div>
+    <div class="col">
     ${lv(4)}${lv(5)}
     <div class="legend"><span><i style="background:var(--jade)"></i>익힘 (알고 있음 포함)</span><span><i style="background:var(--amber)"></i>학습 중</span></div>
     <div class="setting"><label>하루 새 단어</label>
@@ -481,6 +520,7 @@ function renderHome(){
       <div class="seg" id="vibt"><button data-v="1">짧게 테스트</button><button data-v="2">오답 테스트</button></div></div>
     <div class="small muted" style="text-align:center">${hapticInfo()} · 앱 ${APP_VER}</div>
     <div class="foot">진도는 이 기기 브라우저에 저장돼요 · 신HSK 4급 ${W.filter(w=>w.l===4).length} · 5급 ${W.filter(w=>w.l===5).length} · 보충 ${W.filter(w=>!w.l).length}<br>단어 목록 출처: <a href="https://github.com/drkameleon/complete-hsk-vocabulary" target="_blank" rel="noopener">complete-hsk-vocabulary</a> (MIT)</div>
+    </div>
   </div>`;
   document.getElementById("start").onclick = () => startSession("all");
   document.getElementById("conj").onclick = () => renderList("c");
@@ -617,7 +657,7 @@ function flip(w){
   const act = shell(`<div class="center"><div class="${wordCls(w)}">${esc(disp(w))}</div><div class="small muted" style="text-align:center">예문을 보고 뜻과 발음을 떠올려 보세요</div></div>${exampleHTML(w,true)}`, "떠올리기", w);
   act.innerHTML = `<button class="primary" id="show">정답 보기</button>`;
   act.querySelector("#show").onclick = () => {
-    document.querySelector(".card").innerHTML = `<div class="kind"><span class="stamp">${lvTag(w)}</span>떠올리기</div><div style="display:flex;flex-direction:column;gap:6px">${wordHead(w)}</div>${exampleHTML(w,true)}`;
+    document.querySelector(".card").innerHTML = `<div class="kind"><span class="stamp">${lvTag(w)}</span>떠올리기</div><div class="head" style="display:flex;flex-direction:column;gap:6px">${wordHead(w)}</div>${exampleHTML(w,true)}`;
     say(w.h);
     act.innerHTML = `<div class="grades two">
       <button class="g0" data-g="0">모름<small>곧 다시</small></button>
