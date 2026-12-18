@@ -210,20 +210,11 @@ button:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
 .stamp{font-weight:400}
 .card,.stat,.primary,.secondary,.opt,.tile{border-radius:20px}
 
-/* 폴드 펼침 · 태블릿 · 가로 화면: 폭이 넓으면 자동으로 2단 배치 (접은 화면은 그대로) */
+/* 폴드 펼침 · 태블릿: 폭이 넓으면 화면을 꽉 채우고 글씨를 키움, 가로로 들면 2단 (접은 화면은 그대로) */
 .col{display:flex;flex-direction:column;gap:14px}
 @media (min-width: 600px){
   #app{max-width:1080px;padding-left:max(28px,env(safe-area-inset-left,0px));padding-right:max(28px,env(safe-area-inset-right,0px));padding-block:16px 18px}
   .top h1{font-size:19px}
-  .scroll.home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-content:start;align-items:start}
-  .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr repeat(6,auto) 1fr;column-gap:32px;row-gap:0;padding:26px 30px;align-content:stretch}
-  .card>*{grid-column:2;margin-bottom:14px;min-width:0}
-  .card>.kind{grid-column:1/-1}
-  .card>.center,.card>.head{grid-column:1;grid-row:2/-1;align-self:center;margin-bottom:0}
-  .card>.ex{border-top:0;padding-top:0}
-  .card>:nth-child(3){grid-row:3} .card>:nth-child(4){grid-row:4} .card>:nth-child(5){grid-row:5}
-  .card>:nth-child(6){grid-row:6} .card>:nth-child(7){grid-row:7} .card>:nth-child(8){grid-row:8}
-  .scroll.home>.col:last-child{padding-top:10px}
   .word{font-size:84px}
   .word.long{font-size:54px}
   .py{font-size:23px}
@@ -238,6 +229,18 @@ button:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
   .match{gap:12px}
   .tile{min-height:76px;font-size:16px}
   .tile.hzt{font-size:28px}
+}
+/* 넓은 화면을 가로로 들었을 때만 2단 (펼친 폴드를 세로로 들면 1단으로 꽉 차게) */
+@media (min-width: 600px) and (orientation: landscape){
+  .scroll.home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-content:start;align-items:start}
+  .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr repeat(6,auto) 1fr;column-gap:32px;row-gap:0;padding:26px 30px;align-content:stretch}
+  .card>*{grid-column:2;margin-bottom:14px;min-width:0}
+  .card>.kind{grid-column:1/-1}
+  .card>.center,.card>.head{grid-column:1;grid-row:2/-1;align-self:center;margin-bottom:0}
+  .card>.ex{border-top:0;padding-top:0}
+  .card>:nth-child(3){grid-row:3} .card>:nth-child(4){grid-row:4} .card>:nth-child(5){grid-row:5}
+  .card>:nth-child(6){grid-row:6} .card>:nth-child(7){grid-row:7} .card>:nth-child(8){grid-row:8}
+  .scroll.home>.col:last-child{padding-top:10px}
   .list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1px}
   .list .item{border-bottom:0;box-shadow:1px 1px 0 var(--line)}
   .list .item:has(.detail){grid-column:1/-1}
@@ -272,7 +275,7 @@ const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=Mat
 
 /* ---------- haptics (진동) ---------- */
 // 안드로이드: navigator.vibrate / 아이폰(iOS 18+ Safari): 숨긴 스위치 토글로 햅틱
-const APP_VER = "v5";
+const APP_VER = "v6";
 const canVib = typeof navigator.vibrate === "function";
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function iosTap(){
