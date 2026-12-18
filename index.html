@@ -272,7 +272,7 @@ const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){const j=Mat
 
 /* ---------- haptics (진동) ---------- */
 // 안드로이드: navigator.vibrate / 아이폰(iOS 18+ Safari): 숨긴 스위치 토글로 햅틱
-const APP_VER = "v4";
+const APP_VER = "v5";
 const canVib = typeof navigator.vibrate === "function";
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function iosTap(){
@@ -297,10 +297,11 @@ function buzzWrong(){
 document.addEventListener("click", e => { if (e.isTrusted && e.target.closest("button")) tap(); }, true);
 
 /* ---------- state ---------- */
-function fresh(){ return {v:1, updated:0, cards:{}, newPerDay:10, levels:"45", newDay:0, newCount:0, streak:0, lastDay:0, doneToday:0, pinyinHint:false}; }
+function fresh(){ return {v:1, updated:0, cards:{}, newPerDay:20, levels:"45", newDay:0, newCount:0, bonus:0, setSize:20, streak:0, lastDay:0, doneToday:0, pinyinHint:false}; }
 let S = fresh();
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); } catch(e) {}
-const fixNPD = () => { if (![10,20,30].includes(S.newPerDay)) S.newPerDay = 10; };
+const NPD = [20,30,50];
+const fixNPD = () => { if (!NPD.includes(S.newPerDay)) S.newPerDay = 20; if (![10,20].includes(S.setSize)) S.setSize = 20; if (!(S.bonus >= 0)) S.bonus = 0; };
 fixNPD();
 
 let db = null, docRef = null, syncLabel = "이 기기에만 저장", writing = false, pending = false, timer = null;
@@ -404,7 +405,9 @@ const isWeak = c => c && c.s && !c.k && (c.x >= 2 || c.b <= 1);
 // 알고 있음 → 다시 안 나옴 (단어장에서 되돌릴 수 있음)
 function retire(h){ const c = S.cards[h]; c.t = today(); c.k = 1; c.s = 1; c.b = Math.max(c.b, 3); bumpDay(); save(); }
 function dueList(){ const t = today(); return pool().filter(w => card(w.h) && !card(w.h).k && card(w.h).d <= t).sort((a,b)=>card(a.h).d-card(b.h).d); }
-function newLeft(){ if (S.newDay !== today()){ S.newDay = today(); S.newCount = 0; } return Math.max(0, S.newPerDay - S.newCount); }
+function newLeft(){ if (S.newDay !== today()){ S.newDay = today(); S.newCount = 0; S.bonus = 0; } return Math.max(0, S.newPerDay + (S.bonus||0) - S.newCount); }
+// 오늘 분량을 끝낸 뒤 '새 단어 10개 더'
+function moreNew(){ newLeft(); S.bonus = (S.bonus||0) + 10; save(); startSession("all"); }
 function unseen(){ return pool().filter(w => !card(w.h)); }
 function bumpDay(){
   const t = today();
@@ -503,7 +506,8 @@ function renderHome(){
       <button class="stat link" id="todayStat"><b>${doneT}</b><span>오늘 푼 카드</span></button>
       <button class="stat link" id="weakStat"><b>${weak}</b><span>약한 단어</span></button>
     </div>
-    <button class="primary" id="start" ${can?"":"disabled"}>${can ? "한 세트 시작 · 2~3분" : "오늘 분량 끝! 내일 또 만나요"}</button>
+    <button class="primary" id="start" ${can?"":"disabled"}>${can ? `한 세트 시작 · ${S.setSize === 20 ? "4~6분" : "2~3분"}` : "오늘 분량 끝! 내일 또 만나요"}</button>
+    ${!can && unseen().length ? `<button class="secondary" id="more10">새 단어 10개 더</button>` : ""}
     <div class="row2">
       <button class="secondary" id="match">약한 단어 짝맞추기</button>
       <button class="secondary" id="conj">접속사 정리</button>
@@ -513,7 +517,9 @@ function renderHome(){
     ${lv(4)}${lv(5)}
     <div class="legend"><span><i style="background:var(--jade)"></i>익힘 (알고 있음 포함)</span><span><i style="background:var(--amber)"></i>학습 중</span></div>
     <div class="setting"><label>하루 새 단어</label>
-      <div class="seg" id="npd">${[10,20,30].map(n=>`<button aria-pressed="${S.newPerDay===n}" data-n="${n}">${n}개</button>`).join("")}</div></div>
+      <div class="seg" id="npd">${NPD.map(n=>`<button aria-pressed="${S.newPerDay===n}" data-n="${n}">${n}개</button>`).join("")}</div></div>
+    <div class="setting"><label>한 세트</label>
+      <div class="seg" id="ssz">${[[10,"10장 · 짧게"],[20,"20장"]].map(([n,t])=>`<button aria-pressed="${S.setSize===n}" data-n="${n}">${t}</button>`).join("")}</div></div>
     <div class="setting"><label>범위</label>
       <div class="seg" id="lvls">${[["4","4급만"],["5","5급만"],["45","4급 + 5급"]].map(([k,t])=>`<button aria-pressed="${S.levels===k}" data-k="${k}">${t}</button>`).join("")}</div></div>
     <div class="setting"><label>진동</label>
@@ -523,6 +529,8 @@ function renderHome(){
     </div>
   </div>`;
   document.getElementById("start").onclick = () => startSession("all");
+  const m10 = document.getElementById("more10"); if (m10) m10.onclick = moreNew;
+  document.getElementById("ssz").onclick = e => { const b = e.target.closest("button"); if (!b) return; S.setSize = +b.dataset.n; save(); renderHome(); };
   document.getElementById("conj").onclick = () => renderList("c");
   document.getElementById("weakStat").onclick = () => renderList("weak");
   document.getElementById("todayStat").onclick = () => renderList("today");
@@ -539,20 +547,26 @@ let Q = [], qi = 0, failed = new Set(), total = 0;
 let mode = "all";
 function startSession(m){
   mode = m; only = m === "conj" ? (w => w.c) : null;
-  Q = []; qi = 0; failed = new Set(); hist = [];
-  // 한 세트 ≈ 10장: 복습 최대 10장, 남는 자리에 새 단어 (새 단어 1개 = 소개 + 확인 2장)
-  const due = dueList().slice(0, 10);
-  const room = Math.floor((10 - due.length) / 2);
+  Q = []; qi = 0; failed = new Set(); hist = []; retries = {};
+  // 한 세트 = S.setSize장(10 또는 20): 복습 먼저, 남는 자리에 새 단어 (새 단어 1개 = 소개 + 확인 2장)
+  const N = S.setSize || 20;
+  const due = dueList().slice(0, N);
+  const room = Math.floor((N - due.length) / 2);
   const nN = m === "conj" ? room : Math.min(newLeft(), room);
   const news = shuffle(unseen()).slice(0, nN);
   only = null;
-  shuffle(due).forEach(w => Q.push({w, type: pickType(card(w.h))}));
-  // 새 단어: 소개 → 2장 뒤에 4지선다로 확인
-  news.forEach((w, i) => {
-    const at = Math.min(Q.length, i * 2 + Math.floor(Q.length / 2));
-    Q.splice(at, 0, {w, type:"intro"});
-  });
-  for (let i = Q.length - 1; i >= 0; i--) if (Q[i].type === "intro") Q.splice(Math.min(Q.length, i + 3), 0, {w:Q[i].w, type:"mc"});
+  // 소개와 복습을 번갈아 놓고, 새 단어 확인 문제는 소개 6~8장 뒤에
+  const dq = shuffle(due).map(w => ({w, type: pickType(card(w.h))})), nq = news.slice(), pend = [];
+  while (dq.length || nq.length || pend.length){
+    const pos = Q.length;
+    const r = pend.findIndex(p => p.at <= pos);
+    const lastMc = pos > 0 && Q[pos - 1].type === "mc";
+    // 확인 문제가 밀려 있어도 새 단어가 남았으면 소개와 번갈아 (확인 → 소개 → 확인 …)
+    if (r >= 0 && !(lastMc && nq.length && !dq.length)){ Q.push({w: pend[r].w, type: "mc"}); pend.splice(r, 1); continue; }
+    if (nq.length && (pos % 2 === 0 || !dq.length)){ const w = nq.shift(); Q.push({w, type: "intro"}); pend.push({w, at: pos + 1 + GAP()}); continue; }
+    if (dq.length){ Q.push(dq.shift()); continue; }
+    pend.sort((a, b) => a.at - b.at); Q.push({w: pend.shift().w, type: "mc"});
+  }
   if (!Q.length){ renderHome(); return; }
   total = Q.length;
   view = "study"; renderCard();
@@ -562,7 +576,12 @@ function pickType(c){
   if (c.b === 2) return "cloze";
   return ["flip","cloze","flip"][Math.random()*3|0];
 }
-function requeue(w){ const at = Math.min(Q.length, qi + 1 + 3); Q.splice(at, 0, {w, type: Math.random()<.5 ? "mc" : "cloze"}); total++; }
+// 틀린 단어는 6~8장 뒤에 다시 (세트가 그보다 짧으면 세트 맨 끝)
+function GAP(){ return 6 + (Math.random() * 3 | 0); }
+// 한 세트에서 같은 단어는 최대 2번까지만 다시 (그 뒤는 내일 복습으로)
+let retries = {};
+function requeue(w){ retries[w.h] = (retries[w.h] || 0) + 1; if (retries[w.h] > 2){ if (S.cards[w.h]){ S.cards[w.h].d = today() + 1; save(); } return; }
+  const at = Math.min(Q.length, qi + 1 + GAP()); Q.splice(at, 0, {w, type: Math.random()<.5 ? "mc" : "cloze"}); total++; }
 function distractors(w, key, n){
   const same = W.filter(x => x.h !== w.h && x[key] !== w[key]);
   const close = shuffle(same.filter(x => x.l === w.l && (key !== "h" || x.h.length === w.h.length)));
@@ -681,11 +700,14 @@ function renderDone(){
     ${wrong.length ? `<div class="small muted hz" style="font-size:20px">${wrong.map(w=>esc(w.h)).join(" · ")}</div>` : ""}
   </div>
   <div class="actions">
-    <button class="primary" id="again">한 세트 더</button>
+    ${dueList().length + Math.min(newLeft(), unseen().length) > 0 || mode === "conj"
+      ? `<button class="primary" id="again">한 세트 더</button>`
+      : unseen().length ? `<div class="small muted" style="text-align:center">오늘 분량 끝!</div><button class="primary" id="more10">새 단어 10개 더</button>` : ""}
     <button class="secondary" id="home">처음으로</button>
     <button class="secondary" id="undo2">${ICON.undo}마지막 카드 다시 풀기</button></div>`;
   document.getElementById("undo2").onclick = undo;
   const a = document.getElementById("again"); if (a) a.onclick = () => startSession(mode);
+  const m10 = document.getElementById("more10"); if (m10) m10.onclick = moreNew;
   document.getElementById("home").onclick = renderHome;
 }
 

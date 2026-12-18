@@ -1,6 +1,6 @@
 // 오프라인용 캐시. 파일을 고쳐 올릴 때는 VERSION 숫자를 하나 올려 주세요.
 // 페이지와 스크립트는 인터넷이 되면 항상 새로 받고, 안 될 때만 캐시를 씀.
-const VERSION = "hsk-v4";
+const VERSION = "hsk-v5";
 const FILES = ["./", "index.html", "words.js", "gloss.js", "hanzi.js", "manifest.webmanifest", "icon-512.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
